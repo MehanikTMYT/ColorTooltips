@@ -1,6 +1,6 @@
 package org.yanbwe.colortooltips.config;
 
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 
 /**
  * 颜色流动动画引擎。

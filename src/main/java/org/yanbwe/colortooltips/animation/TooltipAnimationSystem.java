@@ -1,6 +1,6 @@
 package org.yanbwe.colortooltips.animation;
 
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.minecraft.world.item.ItemStack;
 import org.yanbwe.colortooltips.config.ConfigManager;
 import org.yanbwe.colortooltips.config.DynamicColorResolver;

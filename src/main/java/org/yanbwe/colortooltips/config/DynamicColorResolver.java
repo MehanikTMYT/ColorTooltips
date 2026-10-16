@@ -2,7 +2,7 @@ package org.yanbwe.colortooltips.config;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
 import org.yanbwe.colortooltips.compat.RarityCoreProxy;
@@ -197,13 +197,13 @@ public final class DynamicColorResolver {
 
     /** 获取物品的注册名（格式："namespace:path"）。 */
     private static String getItemRegistryName(ItemStack itemStack) {
-        ResourceLocation key = BuiltInRegistries.ITEM.getKey(itemStack.getItem());
+        Identifier key = BuiltInRegistries.ITEM.getKey(itemStack.getItem());
         return key != null ? key.toString() : "";
     }
 
     /** 获取物品注册名的命名空间部分（即模组 ID）。 */
     private static String getModId(ItemStack itemStack) {
-        ResourceLocation key = BuiltInRegistries.ITEM.getKey(itemStack.getItem());
+        Identifier key = BuiltInRegistries.ITEM.getKey(itemStack.getItem());
         return key != null ? key.getNamespace() : "";
     }
 }

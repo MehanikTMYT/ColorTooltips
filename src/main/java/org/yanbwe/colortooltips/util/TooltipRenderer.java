@@ -1,8 +1,8 @@
 package org.yanbwe.colortooltips.util;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.RenderType;
+
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+
 import org.yanbwe.colortooltips.config.StyleDefinition;
 import org.yanbwe.colortooltips.util.ColorUtils;
 
@@ -53,7 +53,7 @@ public class TooltipRenderer {
      * @param borderConfig 边框样式配置（opacity, colorFlowDirection）
      * @param flowOffset   颜色流动引擎的当前偏移量
      */
-    public static void drawGradientScrollingBorder(GuiGraphics graphics, int x, int y, int width, int height,
+    public static void drawGradientScrollingBorder(GuiGraphicsExtractor graphics, int x, int y, int width, int height,
             int[] fillColors, float fadeAlpha, int targetWidth, int targetHeight,
             StyleDefinition.BorderConfig borderConfig, float flowOffset) {
         if (width <= 0 || height <= 0) return;
@@ -75,12 +75,11 @@ public class TooltipRenderer {
         boolean clockwise = !"CounterClockwise".equalsIgnoreCase(borderConfig.getColorFlowDirection());
         float offset = clockwise ? pixelOffset : -pixelOffset;
 
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.disableDepthTest();
 
-        var consumer = graphics.bufferSource().getBuffer(RenderType.gui());
-        var matrix = graphics.pose().last().pose();
+
+
+        var consumer = new ExtractedQuadWriter(graphics);
+        var matrix = graphics.pose();
 
         float[] c1 = new float[4], c2 = new float[4];
         int segmentsPerEdge = Math.max(4, Math.max(width, height) / 12);
@@ -149,21 +148,20 @@ public class TooltipRenderer {
             consumer.addVertex(matrix, x + 1, y2_rev, 0.0f).setColor(c2[0], c2[1], c2[2], c2[3]);
         }
 
-        RenderSystem.enableDepthTest();
-        RenderSystem.disableBlend();
+
     }
 
     /**
      * 绘制变暗的滚动渐变描边（外描边 / 内描边用）。
      * <p>
      * 将主体边框的 fillColor 数组中每个颜色统一变暗后，调用
-     * {@link #drawGradientScrollingBorder(GuiGraphics, int, int, int, int, int[], float, int, int, StyleDefinition.BorderConfig, float)}
+     * {@link #drawGradientScrollingBorder(GuiGraphicsExtractor, int, int, int, int, int[], float, int, int, StyleDefinition.BorderConfig, float)}
      * 在指定位置渲染。外描边传入 {@code (x-1, y-1, w+2, h+2)}，内描边传入 {@code (x+1, y+1, w-2, h-2)}。
      *
      * @param fillColors  主体边框的填充色数组（不会被修改，内部拷贝后变暗）
      * @param darkenFactor 变暗因子（0~1），1.0 不变，0.0 全黑；推荐 0.5
      */
-    public static void drawDarkenedGradientScrollingBorder(GuiGraphics graphics, int x, int y, int width, int height,
+    public static void drawDarkenedGradientScrollingBorder(GuiGraphicsExtractor graphics, int x, int y, int width, int height,
             int[] fillColors, float fadeAlpha, int targetWidth, int targetHeight,
             StyleDefinition.BorderConfig borderConfig, float flowOffset, float darkenFactor) {
         if (fillColors == null || fillColors.length == 0) return;
@@ -178,55 +176,49 @@ public class TooltipRenderer {
     // drawOuterBorder / drawInnerBorder / drawRarityBorder — 不变
     // ══════════════════════════════════════════════════════════
 
-    public static void drawOuterBorder(GuiGraphics graphics, int x, int y, int width, int height, int borderColor, float fadeAlpha) {
+    public static void drawOuterBorder(GuiGraphicsExtractor graphics, int x, int y, int width, int height, int borderColor, float fadeAlpha) {
         int alpha = (int) (((borderColor >> 24) & 0xFF) * fadeAlpha);
         int outerBorderColor = (borderColor & 0x00FFFFFF) | (alpha << 24);
-        
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.disableDepthTest();
+
+
+
 
         graphics.fill(x - 1, y - 1, x + width + 1, y, outerBorderColor);
         graphics.fill(x - 1, y + height, x + width + 1, y + height + 1, outerBorderColor);
         graphics.fill(x - 1, y, x, y + height, outerBorderColor);
         graphics.fill(x + width, y, x + width + 1, y + height, outerBorderColor);
 
-        RenderSystem.enableDepthTest();
-        RenderSystem.disableBlend();
+
     }
 
-    public static void drawInnerBorder(GuiGraphics graphics, int x, int y, int width, int height, int borderColor, float fadeAlpha) {
+    public static void drawInnerBorder(GuiGraphicsExtractor graphics, int x, int y, int width, int height, int borderColor, float fadeAlpha) {
         int alpha = (int) (((borderColor >> 24) & 0xFF) * fadeAlpha);
         int innerBorderColor = (borderColor & 0x00FFFFFF) | (alpha << 24);
 
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.disableDepthTest();
+
+
 
         graphics.fill(x + 1, y + 1, x + width - 1, y + 2, innerBorderColor);
         graphics.fill(x + 1, y + height - 2, x + width - 1, y + height - 1, innerBorderColor);
         graphics.fill(x + 1, y + 2, x + 2, y + height - 2, innerBorderColor);
         graphics.fill(x + width - 2, y + 2, x + width - 1, y + height - 2, innerBorderColor);
 
-        RenderSystem.enableDepthTest();
-        RenderSystem.disableBlend();
+
     }
 
-    public static void drawRarityBorder(GuiGraphics graphics, int x, int y, int width, int height, int borderColor, float fadeAlpha) {
+    public static void drawRarityBorder(GuiGraphicsExtractor graphics, int x, int y, int width, int height, int borderColor, float fadeAlpha) {
         int alpha = (int) (((borderColor >> 24) & 0xFF) * fadeAlpha);
         int finalColor = (borderColor & 0x00FFFFFF) | (alpha << 24);
 
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.disableDepthTest();
+
+
 
         graphics.fillGradient(x, y, x + width, y + 1, finalColor, finalColor);
         graphics.fillGradient(x, y + height - 1, x + width, y + height, finalColor, finalColor);
         graphics.fillGradient(x, y, x + 1, y + height, finalColor, finalColor);
         graphics.fillGradient(x + width - 1, y, x + width, y + height, finalColor, finalColor);
 
-        RenderSystem.enableDepthTest();
-        RenderSystem.disableBlend();
+
     }
 
     // ══════════════════════════════════════════════════════════
@@ -241,7 +233,7 @@ public class TooltipRenderer {
      * @param fadeAlpha 全局淡出透明度
      * @param bgConfig  背景样式配置（使用其 opacity）
      */
-    public static void drawBackground(GuiGraphics graphics, int x, int y, int width, int height,
+    public static void drawBackground(GuiGraphicsExtractor graphics, int x, int y, int width, int height,
             int bgColor, float fadeAlpha, StyleDefinition.BackgroundConfig bgConfig) {
         float opacity = (float) bgConfig.getOpacity();
         int alpha = (int) (((bgColor >> 24) & 0xFF) * fadeAlpha * opacity);
@@ -252,20 +244,18 @@ public class TooltipRenderer {
         int bgX2 = x + width - 2;
         int bgY2 = y + height - 2;
 
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.disableDepthTest();
+
+
 
         graphics.fill(bgX1, bgY1, bgX2, bgY2, finalColor);
 
-        RenderSystem.enableDepthTest();
-        RenderSystem.disableBlend();
+
     }
 
     /**
      * 绘制提示框背景（旧版兼容方法，opacity 默认为 1.0）。
      */
-    public static void drawBackground(GuiGraphics graphics, int x, int y, int width, int height, int bgColor, float fadeAlpha) {
+    public static void drawBackground(GuiGraphicsExtractor graphics, int x, int y, int width, int height, int bgColor, float fadeAlpha) {
         int alpha = (int) (((bgColor >> 24) & 0xFF) * fadeAlpha);
         int finalColor = (bgColor & 0x00FFFFFF) | (alpha << 24);
 
@@ -274,14 +264,12 @@ public class TooltipRenderer {
         int bgX2 = x + width - 2;
         int bgY2 = y + height - 2;
 
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.disableDepthTest();
+
+
 
         graphics.fill(bgX1, bgY1, bgX2, bgY2, finalColor);
 
-        RenderSystem.enableDepthTest();
-        RenderSystem.disableBlend();
+
     }
 
     /**
@@ -295,7 +283,7 @@ public class TooltipRenderer {
      * @param bgConfig   背景样式配置（opacity, colorFlowDirection）
      * @param flowOffset 颜色流动引擎的当前偏移量
      */
-    public static void drawBackground(GuiGraphics graphics, int x, int y, int width, int height,
+    public static void drawBackground(GuiGraphicsExtractor graphics, int x, int y, int width, int height,
             int[] fillColors, float fadeAlpha, StyleDefinition.BackgroundConfig bgConfig, float flowOffset) {
         if (fillColors == null || fillColors.length == 0) return;
 
@@ -324,12 +312,11 @@ public class TooltipRenderer {
         float pixelOffset = flowOffset * (float) bgConfig.getColorFlowSpeed() * totalLen;
         float offset = reverse ? -pixelOffset : pixelOffset;
 
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.disableDepthTest();
 
-        var consumer = graphics.bufferSource().getBuffer(RenderType.gui());
-        var matrix = graphics.pose().last().pose();
+
+
+        var consumer = new ExtractedQuadWriter(graphics);
+        var matrix = graphics.pose();
 
         float[] c1 = new float[4], c2 = new float[4];
         int segments = Math.max(4, (int) totalLen / 12);
@@ -362,8 +349,7 @@ public class TooltipRenderer {
             }
         }
 
-        RenderSystem.enableDepthTest();
-        RenderSystem.disableBlend();
+
     }
 
     // ══════════════════════════════════════════════════════════
@@ -381,7 +367,7 @@ public class TooltipRenderer {
      * @param titleBarConfig  标题栏样式配置（opacity, extraOpacityOnRight, colorFlowDirection）
      * @param flowOffset      颜色流动引擎的当前偏移量
      */
-    public static void drawGradientTitleBar(GuiGraphics graphics, int x, int y, int width, int height,
+    public static void drawGradientTitleBar(GuiGraphicsExtractor graphics, int x, int y, int width, int height,
             int[] fillColors, float fadeAlpha, int targetWidth, int targetHeight, int titleBarHeight,
             StyleDefinition.TitleBarConfig titleBarConfig, float flowOffset) {
         if (fillColors == null || fillColors.length == 0) return;
@@ -411,12 +397,11 @@ public class TooltipRenderer {
 
         boolean extraOpacityOnRight = titleBarConfig.isExtraOpacityOnRight();
 
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.disableDepthTest();
 
-        var consumer = graphics.bufferSource().getBuffer(RenderType.gui());
-        var matrix = graphics.pose().last().pose();
+
+
+        var consumer = new ExtractedQuadWriter(graphics);
+        var matrix = graphics.pose();
 
         float baseAlpha = ((colors[0] >> 24) & 0xff) / 255f * fadeAlpha;
         int segments = Math.max(4, (int) barLen / 12);
@@ -449,8 +434,7 @@ public class TooltipRenderer {
             consumer.addVertex(matrix, x2, barY1, 0.0f).setColor(r2, g2, b2, a2);
         }
 
-        RenderSystem.enableDepthTest();
-        RenderSystem.disableBlend();
+
     }
     // ══════════════════════════════════════════════════════════
     // drawEntryAnimation — 公共实现
@@ -492,19 +476,18 @@ public class TooltipRenderer {
      * 由三个公开的 {@code drawEntryAnimation} 重载共享，
      * 仅 tailSegments / tailLengthFactor / alphaExponent 等参数来源不同。
      */
-    private static void drawEntryAnimationImpl(GuiGraphics graphics, int x, int y, int width, int height,
+    private static void drawEntryAnimationImpl(GuiGraphicsExtractor graphics, int x, int y, int width, int height,
             float progress, float fadeAlpha, boolean isLeft,
             int tailSegments, float tailLengthFactor, float alphaExponent,
             float fr, float fg, float fb) {
 
         if (progress >= 1.0f || progress < 0) return;
 
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.disableDepthTest();
 
-        var consumer = graphics.bufferSource().getBuffer(RenderType.gui());
-        var matrix = graphics.pose().last().pose();
+
+
+        var consumer = new ExtractedQuadWriter(graphics);
+        var matrix = graphics.pose();
 
         int targetWidth = width;
         int targetHeight = height;
@@ -559,8 +542,7 @@ public class TooltipRenderer {
         drawTrail.accept(getPoint1Pos, progress);
         drawTrail.accept(getPoint2Pos, progress);
 
-        RenderSystem.enableDepthTest();
-        RenderSystem.disableBlend();
+
     }
 
     /**
@@ -571,7 +553,7 @@ public class TooltipRenderer {
      * @param switchEffect  切换特效配置（segmentation, length）
      * @param flashColor    闪光颜色 ARGB（从样式的 switchEffect.color 解析）
      */
-    public static void drawEntryAnimation(GuiGraphics graphics, int x, int y, int width, int height,
+    public static void drawEntryAnimation(GuiGraphicsExtractor graphics, int x, int y, int width, int height,
             float progress, float fadeAlpha, boolean isLeft,
             StyleDefinition.AnimationConfig.SwitchEffectConfig switchEffect, int flashColor) {
         float fr = ((flashColor >> 16) & 0xFF) / 255.0f;

@@ -1,6 +1,6 @@
 package org.yanbwe.colortooltips.tooltip;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -23,17 +23,17 @@ public class ColorHeaderClientTooltipComponent implements ClientTooltipComponent
     }
 
     @Override
-    public int getHeight() {
+    public int getHeight(Font font) {
         return this.headerComponent.getHeight();
     }
 
     @Override
-    public void renderText(Font font, int x, int y, Matrix4f matrix, MultiBufferSource.BufferSource vertexConsumers) {
-        this.headerComponent.drawText(font, x, y, matrix, vertexConsumers);
+    public void extractText(GuiGraphicsExtractor graphics, Font font, int x, int y) {
+        this.headerComponent.drawText(font, x, y, graphics);
     }
 
     @Override
-    public void renderImage(Font font, int x, int y, GuiGraphics graphics) {
+    public void extractImage(Font font, int x, int y, int width, int height, GuiGraphicsExtractor graphics) {
         this.headerComponent.drawItems(font, x, y, graphics);
     }
 }

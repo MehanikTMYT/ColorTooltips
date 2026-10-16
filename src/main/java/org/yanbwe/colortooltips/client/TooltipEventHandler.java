@@ -4,7 +4,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.datafixers.util.Either;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner;
@@ -95,35 +95,6 @@ public class TooltipEventHandler {
     }
 
     @SubscribeEvent(priority = EventPriority.HIGH)
-    public static void onRenderTooltipColor(RenderTooltipEvent.Color event) {
-        if (!ConfigManager.getInstance().isEnabled()) return;
-
-        var itemStack = event.getItemStack();
-        if (itemStack == null || itemStack.isEmpty()) return;
-
-        // 让位名单命中：不覆盖原版边框/背景色（issue #16）
-        if (ConfigManager.getInstance().isTooltipBypassed(itemStack)) return;
-
-        StyleDefinition style = ConfigManager.getInstance().getStyleForStack(itemStack, false);
-
-        List<StyleDefinition.FillColorEntry> borderEntries = style.getBorder().getFillColor();
-        int borderColor = borderEntries.isEmpty()
-            ? DynamicColorResolver.resolve("@rarityCore", itemStack)
-            : DynamicColorResolver.resolve(borderEntries.get(0), itemStack);
-
-        List<StyleDefinition.FillColorEntry> bgEntries = style.getBackGround().getFillColor();
-        int rawBgColor = bgEntries.isEmpty()
-            ? DynamicColorResolver.resolve("@rarityCore", itemStack)
-            : DynamicColorResolver.resolve(bgEntries.get(0), itemStack);
-        int bgColor = ColorUtils.withAlpha(rawBgColor, (float) style.getBackGround().getOpacity());
-
-        event.setBorderStart(borderColor);
-        event.setBorderEnd(borderColor);
-        event.setBackgroundStart(bgColor);
-        event.setBackgroundEnd(bgColor);
-    }
-
-    @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onScreenClose(ScreenEvent.Closing event) {
         cachedStack = ItemStack.EMPTY;
         cachedComponents = null;
@@ -135,8 +106,7 @@ public class TooltipEventHandler {
         TooltipAnimationSystem.reset();
     }
 
-    @SubscribeEvent(priority = EventPriority.LOWEST)
-    public static void onScreenRenderPost(ScreenEvent.Render.Post event) {
+    public static void endFrame(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         if (!ConfigManager.getInstance().isEnabled()) return;
         if (!renderedThisFrame) {
             TooltipAnimationSystem.onFrameWithoutLiveItem();
@@ -148,11 +118,11 @@ public class TooltipEventHandler {
                 && cachedPositioner != null) {
             isReplayPhase = true;
             renderCustomTooltip(
-                    event.getGuiGraphics(),
+                    graphics,
                     cachedFont,
                     cachedComponents,
-                    event.getMouseX(),
-                    event.getMouseY(),
+                    mouseX,
+                    mouseY,
                     cachedPositioner,
                     cachedStack,
                     false
@@ -166,11 +136,11 @@ public class TooltipEventHandler {
         tooltipsRenderedThisFrame = 0;
     }
 
-    public static boolean renderCustomTooltip(GuiGraphics graphics, Font font, List<ClientTooltipComponent> components, int x, int y, ClientTooltipPositioner positioner, ItemStack stack) {
+    public static boolean renderCustomTooltip(GuiGraphicsExtractor graphics, Font font, List<ClientTooltipComponent> components, int x, int y, ClientTooltipPositioner positioner, ItemStack stack) {
         return renderCustomTooltip(graphics, font, components, x, y, positioner, stack, true);
     }
 
-    public static boolean renderCustomTooltip(GuiGraphics graphics, Font font, List<ClientTooltipComponent> components, int x, int y, ClientTooltipPositioner positioner, ItemStack stack, boolean liveRender) {
+    public static boolean renderCustomTooltip(GuiGraphicsExtractor graphics, Font font, List<ClientTooltipComponent> components, int x, int y, ClientTooltipPositioner positioner, ItemStack stack, boolean liveRender) {
         ConfigManager cm = ConfigManager.getInstance();
         if (!cm.isEnabled()) return false;
 
@@ -217,7 +187,7 @@ public class TooltipEventHandler {
 
         ColorFlowAnimator animator = cm.getColorFlowAnimator();
         animator.update();
-        float flowFraction = animator.getInterpolatedFlowFraction(Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(true));
+        float flowFraction = animator.getInterpolatedFlowFraction(Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true));
 
         if (liveRender && !isReplayPhase && !staticRender) {
             renderedThisFrame = true;
@@ -241,7 +211,7 @@ public class TooltipEventHandler {
         int contentHeight = 0;
         for (ClientTooltipComponent component : components) {
             contentWidth = Math.max(contentWidth, component.getWidth(font));
-            contentHeight += component.getHeight();
+            contentHeight += component.getHeight(font);
         }
 
         boolean hasExtraContent = hasValidItem && components.size() > 1;
@@ -319,8 +289,8 @@ public class TooltipEventHandler {
 
         boolean posePushed = false;
         try {
-        graphics.pose().pushPose();
-        graphics.pose().translate(0.0, 0.0, 400.0);
+        graphics.pose().pushMatrix();
+        graphics.nextStratum();
         posePushed = true;
 
         int innerX = renderX + borderSize + innerPadding;
@@ -341,26 +311,26 @@ public class TooltipEventHandler {
             TooltipRenderer.drawOuterBorder(graphics, renderX, renderY, width, height, oldDark, oldAlpha);
             TooltipRenderer.drawRarityBorder(graphics, renderX, renderY, width, height, oldBorder, oldAlpha);
             TooltipRenderer.drawInnerBorder(graphics, renderX, renderY, width, height, oldDark, oldAlpha);
-            graphics.drawManaged(() -> TooltipRenderer.drawBackground(graphics, renderX, renderY, width, height, oldBg, oldAlpha));
+            TooltipRenderer.drawBackground(graphics, renderX, renderY, width, height, oldBg, oldAlpha);
 
             TooltipRenderer.drawOuterBorder(graphics, renderX, renderY, width, height, newDark, newAlpha);
             TooltipRenderer.drawRarityBorder(graphics, renderX, renderY, width, height, newBorder, newAlpha);
             TooltipRenderer.drawInnerBorder(graphics, renderX, renderY, width, height, newDark, newAlpha);
-            graphics.drawManaged(() -> TooltipRenderer.drawBackground(graphics, renderX, renderY, width, height, newBg, newAlpha));
+            TooltipRenderer.drawBackground(graphics, renderX, renderY, width, height, newBg, newAlpha);
         } else {
             float borderOpacity = (float) style.getBorder().getOpacity();
             if (style.getBorder().getColorFlowSpeed() > 0 && borderFillColors.length > 0) {
                 int targetW = TooltipAnimationSystem.getTargetWidthInt();
                 int targetH = TooltipAnimationSystem.getTargetHeightInt();
-                graphics.drawManaged(() -> TooltipRenderer.drawDarkenedGradientScrollingBorder(
+                TooltipRenderer.drawDarkenedGradientScrollingBorder(
                     graphics, renderX - 1, renderY - 1, width + 2, height + 2,
-                    borderFillColors, fadeAlpha, targetW, targetH, style.getBorder(), flowFraction, 0.5f));
-                graphics.drawManaged(() -> TooltipRenderer.drawGradientScrollingBorder(
+                    borderFillColors, fadeAlpha, targetW, targetH, style.getBorder(), flowFraction, 0.5f);
+                TooltipRenderer.drawGradientScrollingBorder(
                     graphics, renderX, renderY, width, height,
-                    borderFillColors, fadeAlpha, targetW, targetH, style.getBorder(), flowFraction));
-                graphics.drawManaged(() -> TooltipRenderer.drawDarkenedGradientScrollingBorder(
+                    borderFillColors, fadeAlpha, targetW, targetH, style.getBorder(), flowFraction);
+                TooltipRenderer.drawDarkenedGradientScrollingBorder(
                     graphics, renderX + 1, renderY + 1, width - 2, height - 2,
-                    borderFillColors, fadeAlpha, targetW, targetH, style.getBorder(), flowFraction, 0.5f));
+                    borderFillColors, fadeAlpha, targetW, targetH, style.getBorder(), flowFraction, 0.5f);
             } else {
                 int alphaBorder = (int) (((borderColor >> 24) & 0xFF) * borderOpacity);
                 int borderColorStatic = (borderColor & 0x00FFFFFF) | (alphaBorder << 24);
@@ -372,16 +342,16 @@ public class TooltipEventHandler {
             }
 
             if (bgFillColors.length > 0) {
-                graphics.drawManaged(() -> TooltipRenderer.drawBackground(graphics, renderX, renderY, width, height, bgFillColors, fadeAlpha, style.getBackGround(), flowFraction));
+                TooltipRenderer.drawBackground(graphics, renderX, renderY, width, height, bgFillColors, fadeAlpha, style.getBackGround(), flowFraction);
             } else {
-                graphics.drawManaged(() -> TooltipRenderer.drawBackground(graphics, renderX, renderY, width, height, bgColor, fadeAlpha));
+                TooltipRenderer.drawBackground(graphics, renderX, renderY, width, height, bgColor, fadeAlpha);
             }
         }
 
         if (hasValidItem && style.getTitleBar().isEnabled() && titleBarFillColors.length > 0) {
             int titleBarH = style.getTitleBar().isTwoHeight() ? 24 : 11;
             float titleAlpha = crossfading ? fadeAlpha * crossfadeProgress : fadeAlpha;
-            graphics.drawManaged(() -> TooltipRenderer.drawGradientTitleBar(graphics, renderX, renderY, width, height, titleBarFillColors, titleAlpha, TooltipAnimationSystem.getTargetWidthInt(), TooltipAnimationSystem.getTargetHeightInt(), titleBarH, style.getTitleBar(), flowFraction));
+            TooltipRenderer.drawGradientTitleBar(graphics, renderX, renderY, width, height, titleBarFillColors, titleAlpha, TooltipAnimationSystem.getTargetWidthInt(), TooltipAnimationSystem.getTargetHeightInt(), titleBarH, style.getTitleBar(), flowFraction);
         }
 
         int componentX = innerX;
@@ -391,45 +361,37 @@ public class TooltipEventHandler {
             if (i == 1) componentY += titleBarExtraHeight;
             ClientTooltipComponent component = components.get(i);
 
-            if (fadeAlpha < 0.999f) {
-                graphics.flush();
-                RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, fadeAlpha);
-                graphics.setColor(1.0f, 1.0f, 1.0f, fadeAlpha);
-                RenderSystem.enableBlend();
-                RenderSystem.defaultBlendFunc();
+
+            float previousOpacity = org.yanbwe.colortooltips.RenderingContext.opacity();
+            org.yanbwe.colortooltips.RenderingContext.opacity(fadeAlpha);
+            try {
+                component.extractText(graphics, font, componentX, componentY);
+                component.extractImage(font, componentX, componentY, width, height, graphics);
+            } finally {
+                org.yanbwe.colortooltips.RenderingContext.opacity(previousOpacity);
             }
 
-            component.renderText(font, componentX, componentY, graphics.pose().last().pose(), graphics.bufferSource());
-            component.renderImage(font, componentX, componentY, graphics);
-
-            if (fadeAlpha < 0.999f) {
-                graphics.flush();
-                RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
-                graphics.setColor(1.0f, 1.0f, 1.0f, 1.0f);
-                RenderSystem.disableBlend();
-            }
-
-            componentY += component.getHeight();
+            componentY += component.getHeight(font);
         }
 
         float switchFlashProgress = TooltipAnimationSystem.getSwitchFlashProgress();
         if (!staticRender && switchFlashProgress >= 0.0f) {
             int flashColor = TooltipAnimationSystem.getSwitchFlashColor();
             StyleDefinition.AnimationConfig.SwitchEffectConfig switchEffect = style.getAnimation().getSwitchEffect();
-            graphics.drawManaged(() -> TooltipRenderer.drawEntryAnimation(graphics, renderX, renderY, width, height, switchFlashProgress, fadeAlpha, isLeft, switchEffect, flashColor));
+            TooltipRenderer.drawEntryAnimation(graphics, renderX, renderY, width, height, switchFlashProgress, fadeAlpha, isLeft, switchEffect, flashColor);
         }
 
         } finally {
             if (posePushed) {
-                graphics.flush();
+
                 graphics.disableScissor();
-                graphics.pose().popPose();
+                graphics.pose().popMatrix();
             }
             // 还原全局渲染状态，防止污染后续原版渲染（如附魔台的 tooltip）
-            RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
-            graphics.setColor(1.0f, 1.0f, 1.0f, 1.0f);
-            RenderSystem.enableDepthTest();
-            RenderSystem.disableBlend();
+
+
+
+
         }
 
         if (liveRender && !isReplayPhase && !crossfading && !staticRender) {

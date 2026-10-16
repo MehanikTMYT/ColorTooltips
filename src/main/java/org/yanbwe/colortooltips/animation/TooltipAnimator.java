@@ -1,6 +1,6 @@
 package org.yanbwe.colortooltips.animation;
 
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 
 public class TooltipAnimator {
     // 基础速度常量（由配置的速度倍率缩放）

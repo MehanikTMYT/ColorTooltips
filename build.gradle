@@ -1,7 +1,7 @@
 plugins {
     id 'java-library'
     id 'maven-publish'
-    id 'net.neoforged.moddev' version '2.0.141'
+    id 'net.neoforged.moddev' version '2.0.147'
     id 'idea'
 }
 
@@ -27,7 +27,8 @@ sourceSets.main.resources {
 }
 
 repositories {
-    mavenLocal()
+    mavenCentral()
+    maven { url "https://api.modrinth.com/maven"; content { includeGroup "maven.modrinth" } }
 }
 
 base {
@@ -35,16 +36,13 @@ base {
 }
 
 // Mojang ships Java 21 to end users in 1.21.1, so mods should target Java 21.
-java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
 neoForge {
     // Specify the version of NeoForge to use.
     version = project.neo_version
 
-    parchment {
-        mappingsVersion = project.parchment_mappings_version
-        minecraftVersion = project.parchment_minecraft_version
-    }
+
 
     // This line is optional. Access Transformers are automatically detected
     // accessTransformers = project.files('src/main/resources/META-INF/accesstransformer.cfg')
@@ -74,7 +72,7 @@ neoForge {
         }
 
         data {
-            data()
+            clientData()
 
             // example of overriding the workingDirectory set in configureEach above, uncomment if you want to use it
             // gameDirectory = project.file('run-data')
@@ -118,7 +116,7 @@ configurations {
 }
 
 dependencies {
-    implementation "org.yanbwe:raritycore:1211.13.10"
+    implementation "maven.modrinth:raritycore:qN4xsHqz"
 
     // 纯逻辑单元测试（配置解析、让位名单匹配等，不依赖游戏环境）
     testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'

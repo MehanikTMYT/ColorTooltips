@@ -295,7 +295,7 @@ public final class ColorTooltipsCommand {
 
     /** @return 物品注册名，未注册时返回其描述 id。 */
     private static String registryName(ItemStack stack) {
-        net.minecraft.resources.ResourceLocation key =
+        net.minecraft.resources.Identifier key =
                 net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem());
         return key == null ? stack.getItem().toString() : key.toString();
     }

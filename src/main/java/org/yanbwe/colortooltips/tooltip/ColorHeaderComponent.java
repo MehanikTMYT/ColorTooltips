@@ -1,24 +1,15 @@
 package org.yanbwe.colortooltips.tooltip;
 
-import com.mojang.blaze3d.platform.Lighting;
-import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.entity.ItemRenderer;
-import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
-import org.joml.Matrix4f;
 import org.yanbwe.colortooltips.RenderingContext;
 import org.yanbwe.colortooltips.animation.TooltipAnimationSystem;
 import org.yanbwe.colortooltips.config.DynamicColorResolver;
 import org.yanbwe.colortooltips.config.StyleDefinition;
-import org.yanbwe.colortooltips.util.TranslucentBufferSource;
 
 /**
  * 彩色标题栏组件 — 负责标题栏内物品名、额外提示文本和物品模型的布局与渲染。
@@ -194,24 +185,23 @@ public class ColorHeaderComponent implements net.minecraft.world.inventory.toolt
      *   <li>单行 ± 有/无额外信息：物品名垂直居中（bigSize 时自然右移）</li>
      * </ul>
      */
-    public void drawText(Font textRenderer, int x, int y, Matrix4f matrix,
-                          MultiBufferSource.BufferSource vertexConsumers) {
+    public void drawText(Font textRenderer, int x, int y, GuiGraphicsExtractor graphics) {
         if (renderExtraInHeader) {
             // 内嵌额外文本（大模型右移，纯双行不右移）
             float startDrawX = bigSize ? (x + itemOffset - 2) : (x + 2);
             drawSingleText(textRenderer, this.nameText, startDrawX, y + 1,
-                    itemNameColor, matrix, vertexConsumers);
+                    itemNameColor, graphics);
             drawSingleText(textRenderer, net.minecraft.network.chat.Component.literal(extraContent),
                     startDrawX, y + 1 + textRenderer.lineHeight + 2,
-                    extraContentColor, matrix, vertexConsumers);
+                    extraContentColor, graphics);
         } else if (!itemModelEnabled) {
             drawSingleText(textRenderer, this.nameText, x + 2, y + 1,
-                    itemNameColor, matrix, vertexConsumers);
+                    itemNameColor, graphics);
         } else {
             float startDrawX = (float) x + itemOffset - 2;
             float startDrawY = y + (titleBarHeight - textRenderer.lineHeight) / 2.0f - 1;
             drawSingleText(textRenderer, this.nameText, startDrawX, startDrawY,
-                    itemNameColor, matrix, vertexConsumers);
+                    itemNameColor, graphics);
         }
     }
 
@@ -220,12 +210,10 @@ public class ColorHeaderComponent implements net.minecraft.world.inventory.toolt
      * color = -1 表示使用默认白色；否则确保 alpha 通道后使用自定义颜色。
      */
     private void drawSingleText(Font textRenderer, Component text, float x, float y,
-                                  int color, Matrix4f matrix,
-                                  MultiBufferSource.BufferSource vertexConsumers) {
+                                  int color, GuiGraphicsExtractor graphics) {
         int drawColor = (color == -1) ? -1 : (color | 0xFF000000);
         // 使用 Component 重载以保留斜体等样式
-        textRenderer.drawInBatch(text, x, y, drawColor, true,
-                matrix, vertexConsumers, Font.DisplayMode.NORMAL, 0, 0xF000F0);
+        graphics.text(textRenderer, text, (int)x, (int)y, drawColor, true);
     }
 
     // ══════════════════════════════════════════════════════════
@@ -237,104 +225,20 @@ public class ColorHeaderComponent implements net.minecraft.world.inventory.toolt
      * 物品尺寸由 {@link #bigSize} 决定：32px (大) 或 16px (小)。
      * 在标题栏高度内垂直居中。
      */
-    public void drawItems(Font textRenderer, int x, int y, GuiGraphics context) {
+    public void drawItems(Font font, int x, int y, GuiGraphicsExtractor graphics) {
         if (!itemModelEnabled) return;
-
-        RenderingContext.startTooltipItemRendering();
-
+        int size = bigSize ? ITEM_SIZE_LARGE : ITEM_SIZE_SMALL;
+        int itemY = y + (titleBarHeight - size) / 2 - 1;
         float scale = TooltipAnimationSystem.getItemScale();
-        float fadeAlpha = TooltipAnimationSystem.getAlpha();
-
-        int itemSize = bigSize ? ITEM_SIZE_LARGE : ITEM_SIZE_SMALL;
-        int startDrawX = x ;
-        int startDrawY = y + ((titleBarHeight - itemSize) / 2)-1;
-
-        float centerX = startDrawX + itemSize / 2f;
-        float centerY = startDrawY + itemSize / 2f;
-
-        boolean posePushed = false;
+        RenderingContext.startTooltipItemRendering();
+        graphics.pose().pushMatrix();
         try {
-        context.pose().pushPose();
-        context.pose().translate(centerX, centerY, 0);
-        context.pose().scale(scale, scale, 1.0f);
-        context.pose().translate(-centerX, -centerY, 0);
-        posePushed = true;
-
-        // Bug 6 fix: 背景/边框绘制后 RenderSystem.enableDepthTest() 使深度测试保持开启，
-        // ItemRenderer 使用的 renderType（如 translucentItemSheet）在深度测试开启时可能
-        // 因 z-fighting 导致物品模型不可见。显式禁用深度测试确保物品模型正确渲染。
-        if (fadeAlpha < 0.999f) {
-            RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, fadeAlpha);
-            context.setColor(1.0f, 1.0f, 1.0f, fadeAlpha);
-            RenderSystem.enableBlend();
-            RenderSystem.defaultBlendFunc();
-            RenderSystem.disableDepthTest();
-            renderItemAtSize(context, itemStack, startDrawX, startDrawY, itemSize);
-            context.flush();
-            RenderSystem.enableDepthTest();
-            RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
-            context.setColor(1.0f, 1.0f, 1.0f, 1.0f);
-            RenderSystem.disableBlend();
-        } else {
-            RenderSystem.disableDepthTest();
-            renderItemAtSize(context, itemStack, startDrawX, startDrawY, itemSize);
-            RenderSystem.enableDepthTest();
-        }
+            graphics.pose().translate(x + size / 2f, itemY + size / 2f);
+            graphics.pose().scale(scale * size / 16f, scale * size / 16f);
+            graphics.item(itemStack, -8, -8);
         } finally {
-            if (posePushed) {
-                context.pose().popPose();
-            }
-            // 还原全局渲染状态，防止污染后续原版渲染（如附魔台、JEI 的 tooltip）
-            RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
-            context.setColor(1.0f, 1.0f, 1.0f, 1.0f);
-            RenderSystem.enableDepthTest();
-            RenderSystem.disableBlend();
+            graphics.pose().popMatrix();
             RenderingContext.endTooltipItemRendering();
-        }
-    }
-
-    /**
-     * 以指定像素尺寸渲染物品模型。
-     * 支持可变尺寸的 itemSize 参数，替代原有的固定 16px 渲染。
-     *
-     * @param context  渲染上下文
-     * @param stack    物品栈
-     * @param x        渲染起始 X 坐标
-     * @param y        渲染起始 Y 坐标
-     * @param itemSize 物品模型的目标像素尺寸
-     */
-    private void renderItemAtSize(GuiGraphics context, ItemStack stack, int x, int y, int itemSize) {
-        Minecraft minecraft = Minecraft.getInstance();
-        ItemRenderer itemRenderer = minecraft.getItemRenderer();
-        BakedModel bakedModel = itemRenderer.getModel(stack, minecraft.level, minecraft.player, 0);
-
-        float half = itemSize / 2.0f;
-
-        boolean useFlatLighting = !bakedModel.usesBlockLight();
-        boolean posePushed = false;
-        try {
-            context.pose().pushPose();
-            context.pose().translate(x + half, y + half, 150);
-            context.pose().mulPose(new Matrix4f().scaling(1.0f, -1.0f, 1.0f));
-            context.pose().scale((float) itemSize, (float) itemSize, (float) itemSize);
-            posePushed = true;
-
-            if (useFlatLighting) {
-                Lighting.setupForFlatItems();
-            }
-
-            TranslucentBufferSource translucentSource = TranslucentBufferSource.wrap(context.bufferSource());
-            itemRenderer.render(stack, ItemDisplayContext.GUI, false, context.pose(),
-                    translucentSource, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, bakedModel);
-            context.flush();
-        } finally {
-            // 还原光照与矩阵状态，防止污染后续原版渲染
-            if (useFlatLighting) {
-                Lighting.setupFor3DItems();
-            }
-            if (posePushed) {
-                context.pose().popPose();
-            }
         }
     }
 }

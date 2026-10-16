@@ -29,7 +29,7 @@ public class TooltipLockManager {
             return;
         }
 
-        if (!Screen.hasShiftDown()) {
+        if (!net.minecraft.client.Minecraft.getInstance().hasShiftDown()) {
             return;
         }
 
