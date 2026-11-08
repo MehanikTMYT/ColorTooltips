@@ -158,11 +158,6 @@ public class TooltipEventHandler {
         if (isTextOnly && !cm.isOnlyTextTooltipsEnabled()) return false;
 
         // JEI 配方页里由联动模组在"配方绘制阶段"自行调用 renderComponentTooltip 画出的文本提示框
-        // （例如 Apothic Enchanting 的位阶/进度条数值），其渲染时机与普通物品提示框不同，
-        // 自绘会与 JEI 的配方层渲染相互干扰（实测：位置/尺寸/透明度均正确却不可见）。
-        // 因此这类提示框不接管，交还原版绘制。
-        if (isTextOnly && isJeiRecipeScreen()) return false;
-
         // 神化升级后的附魔台界面下，文本提示框关闭动画，避免与物品提示框共用单例状态导致飞动或异常透明度
         boolean staticRender = isTextOnly && isApothEnchantmentScreen();
 
@@ -415,22 +410,6 @@ public class TooltipEventHandler {
         if (mc.screen == null) return false;
         return "dev.shadowsoffire.apothic_enchanting.table.ApothEnchantmentScreen"
                 .equals(mc.screen.getClass().getName());
-    }
-
-    /**
-     * 判定当前界面是否为 JEI 的配方查看界面。
-     * <p>
-     * JEI 的配方页（含联动模组自定义的配方类别，例如 Apothic Enchanting 的灌注配方）会在
-     * 配方绘制阶段自行调用 {@code renderComponentTooltip} 画出数值提示框（位阶/进度条等）。
-     * 这类提示框的调用时机与普通物品提示框不同，本模组的自绘会与 JEI 的配方层渲染相互干扰，
-     * 因此需要单独识别并交还原版绘制。
-     * <p>
-     * 仅按界面类名识别，不硬依赖 JEI，缺失时安全降级。
-     */
-    private static boolean isJeiRecipeScreen() {
-        Minecraft mc = Minecraft.getInstance();
-        return mc.screen != null
-                && mc.screen.getClass().getName().startsWith("mezz.jei.gui.recipes.");
     }
 
     private static int[] resolveFillColors(List<StyleDefinition.FillColorEntry> entries, ItemStack itemStack) {
